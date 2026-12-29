@@ -8,6 +8,19 @@
 #  ifdef ARM_ASM_HWCAP
 #    include <asm/hwcap.h>
 #  endif
+#  ifdef __linux__
+/* Older glibc headers may not define the CRC32 hwcap bits (or AT_HWCAP2).
+   Define them here so runtime CRC32 detection does not depend on the
+   build-system check finding them in a header. */
+#    if defined(ARCH_64BIT) && !defined(HWCAP_CRC32)
+#      define HWCAP_CRC32 (1 << 7)
+#    elif defined(ARCH_32BIT) && !defined(HWCAP2_CRC32)
+#      define HWCAP2_CRC32 (1 << 4)
+#    endif
+#    ifndef AT_HWCAP2
+#      define AT_HWCAP2 26
+#    endif
+#  endif
 #elif defined(__FreeBSD__) && defined(ARCH_64BIT)
 #  include <machine/armreg.h>
 #  ifndef ID_AA64ISAR0_CRC32_VAL
@@ -44,7 +57,9 @@ static int arm_has_crc32(void) {
         hwcap2 = 0;
     has_crc32 = (hwcap2 & HWCAP2_CRC32) != 0;
 #  endif
-#elif defined(ARM_AUXV_HAS_CRC32) && defined(__linux__) && defined(HAVE_SYS_AUXV_H)
+/* The Linux fallback defines above guarantee HWCAP_CRC32/HWCAP2_CRC32
+   and AT_HWCAP2, so no ARM_AUXV_HAS_CRC32 check is needed here. */
+#elif defined(__linux__) && defined(HAVE_SYS_AUXV_H)
 #  ifdef HWCAP_CRC32
     has_crc32 = (getauxval(AT_HWCAP) & HWCAP_CRC32) != 0;
 #  elif defined(HWCAP2_CRC32)
